@@ -20,8 +20,8 @@ const allowed=(process.env.BACKSTAGE_ALLOWED_DEVICE_IDS||'').split(',').map(x=>x
 const syncEvery=Math.max(60000,Number(process.env.BACKSTAGE_SYNC_INTERVAL_MS)||60000);
 if(operatorKey.length<32)throw Error('Defina BACKSTAGE_OPERATOR_TOKEN com no mínimo 32 caracteres.');
 if(Buffer.from(backupKey,'base64').length!==32)throw Error('Defina BACKSTAGE_BACKUP_KEY de 32 bytes em base64.');
-if(host!=='127.0.0.1'&&host!=='::1'&&!process.env.BACKSTAGE_TRUSTED_TLS_PROXY)
- throw Error('Não exponha o Back Stage na LAN por HTTP. Configure proxy TLS e BACKSTAGE_TRUSTED_TLS_PROXY=1.');
+if(host!=='127.0.0.1'&&host!=='::1')
+ throw Error('Back Stage deve escutar somente loopback; publique acesso LAN exclusivamente via reverse proxy HTTPS.');
 if(cloudUrl&&(!cloudUrl.startsWith('https://')||cloudKey.length<32))
  throw Error('A sincronização remota exige HTTPS e CONTINGENCY_SYNC_KEY de 32 caracteres.');
 if(allowed.length&&gatewayKey.length<32)throw Error('Configure BACKSTAGE_GATEWAY_KEY com no mínimo 32 caracteres para LoRaWAN.');
