@@ -82,7 +82,7 @@ export async function createLocalStore(dataDir,devices=[]){
   reconcile,close:()=>database.close()
  };
 }
-export async function encryptedBackup(store,dir,legacyKeyBase64,{rsaPublicKey}={}){
+export async function encryptedBackup(store,dir,legacyKeyBase64,{rsaPublicKey,mlKemPublicKey}={}){
  // A public RSA key unlocks the safer BS02 format. Legacy BS01 remains readable
  // during migration, but NEVER silently falls back if the supplied RSA key is bad.
  await mkdir(dir,{recursive:true,mode:0o700});
@@ -92,8 +92,8 @@ export async function encryptedBackup(store,dir,legacyKeyBase64,{rsaPublicKey}={
  try{
   await backup(store.database,temporary);
   const plain=await readFile(temporary);
-  const envelope=encryptBackupBytes(plain,{rsaPublicKey,legacyKeyBase64});
-  destination=join(dir,name+(envelope.format==='BS02'?'.sqlite.rsa-aes':'.sqlite.aes'));
+  const envelope=encryptBackupBytes(plain,{rsaPublicKey,mlKemPublicKey,legacyKeyBase64});
+  destination=join(dir,name+(envelope.format==='BS03'?'.sqlite.hybrid':envelope.format==='BS02'?'.sqlite.rsa-aes':'.sqlite.aes'));
   await writeFile(destination+'.tmp',envelope.bytes,{mode:0o600,flag:'wx'});
   await rename(destination+'.tmp',destination);
   return destination;
@@ -103,7 +103,7 @@ export async function encryptedBackup(store,dir,legacyKeyBase64,{rsaPublicKey}={
  }
 }
 export async function pruneBackups(dir,keep=14){
- const names=(await readdir(dir)).filter(n=>n.endsWith('.sqlite.aes')||n.endsWith('.sqlite.rsa-aes')).sort().reverse();
+ const names=(await readdir(dir)).filter(n=>n.endsWith('.sqlite.aes')||n.endsWith('.sqlite.rsa-aes')||n.endsWith('.sqlite.hybrid')).sort().reverse();
  for(const name of names.slice(keep))await unlink(join(dir,name));
  return Math.min(keep,names.length);
 }

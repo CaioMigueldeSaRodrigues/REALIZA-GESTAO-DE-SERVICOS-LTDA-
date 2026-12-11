@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {timingSafeEqual} from 'node:crypto';
 import {createLocalStore,encryptedBackup,pruneBackups} from './store.mjs';
 import {validateRsaPublicKey} from './backup-crypto.mjs';
+import {validateMlKemPublicKey} from './backup-pq.mjs';
 import {cloudPayload,sign,verifySigned,EVENT_CODES} from './core.mjs';
 
 const here=dirname(fileURLToPath(import.meta.url));
@@ -19,6 +20,12 @@ const backupKey=process.env.BACKSTAGE_BACKUP_KEY||'';
 const rsaPublicKeyPath=process.env.BACKSTAGE_RSA_PUBLIC_KEY_FILE||'';
 const rsaPublicKey=rsaPublicKeyPath?await readFile(resolve(rsaPublicKeyPath),'utf8'):null;
 if(rsaPublicKey)validateRsaPublicKey(rsaPublicKey);
+const mlKemPublicKeyPath=process.env.BACKSTAGE_MLKEM_PUBLIC_KEY_FILE||'';
+const mlKemPublicKey=mlKemPublicKeyPath?await readFile(resolve(mlKemPublicKeyPath),'utf8'):null;
+if(mlKemPublicKey){
+ if(!rsaPublicKey)throw Error('BS03 híbrido exige BACKSTAGE_RSA_PUBLIC_KEY_FILE e BACKSTAGE_MLKEM_PUBLIC_KEY_FILE.');
+ validateMlKemPublicKey(mlKemPublicKey);
+}
 const cloudUrl=process.env.BACKSTAGE_CLOUD_SYNC_URL||'';
 const allowed=(process.env.BACKSTAGE_ALLOWED_DEVICE_IDS||'').split(',').map(x=>x.trim()).filter(Boolean);
 const syncEvery=Math.max(60000,Number(process.env.BACKSTAGE_SYNC_INTERVAL_MS)||60000);
@@ -66,7 +73,7 @@ async function synchronize(){
  }finally{busy=false}
 }
 async function backupNow(){
- const saved=await encryptedBackup(store,backupDir,backupKey,{rsaPublicKey});
+ const saved=await encryptedBackup(store,backupDir,backupKey,{rsaPublicKey,mlKemPublicKey});
  await pruneBackups(backupDir,14);
  return saved;
 }
@@ -106,7 +113,7 @@ const server=createServer(async(req,res)=>{
   }
   if(req.method==='GET'&&url.pathname==='/api/health'){
    reply(res,200,{status:'local-ready',cloudConfigured:Boolean(cloudUrl),
-    lastSync:store.status().last_sync,cloudError:lastError!==null,backupFormat:rsaPublicKey?'BS02':'BS01'});return;
+    lastSync:store.status().last_sync,cloudError:lastError!==null,backupFormat:mlKemPublicKey?'BS03':rsaPublicKey?'BS02':'BS01'});return;
   }
   if(req.method==='POST'&&url.pathname==='/api/gateway/events'){
    const raw=await readBody(req);
@@ -119,7 +126,7 @@ const server=createServer(async(req,res)=>{
   if(!authorized(req))return reply(res,401,{error:'Credencial local inválida.'});
   if(req.method==='GET'&&url.pathname==='/api/status')return reply(res,200,{
    ...store.status(),cloudConfigured:Boolean(cloudUrl),lastError,
-   backupEncryption:rsaPublicKey?'AES-256-GCM + RSA-OAEP-SHA256':'AES-256-GCM legacy',
+   backupEncryption:mlKemPublicKey?'AES-256-GCM + HKDF-SHA384 + ML-KEM-768/RSA-OAEP-SHA256':rsaPublicKey?'AES-256-GCM + RSA-OAEP-SHA256':'AES-256-GCM legacy',
    devices:allowed.length+1
   });
   if(req.method==='GET'&&url.pathname==='/api/jobs')return reply(res,200,{items:store.jobs()});

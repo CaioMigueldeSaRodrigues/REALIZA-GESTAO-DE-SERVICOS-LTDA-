@@ -1,6 +1,6 @@
 /**
  * Offline-only recovery; writes to a new destination (flag wx).
- * Supports legacy BS01 (AES key) and BS02 (RSA private key + AES envelope).
+ * Supports BS01 (AES), BS02 (RSA) and BS03 (hybrid RSA+ML-KEM-768).
  */
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {dirname,resolve} from 'node:path';
@@ -12,11 +12,16 @@ if(!input||!output)throw Error('Configure BACKSTAGE_RESTORE_SOURCE e BACKSTAGE_R
 if(resolve(input)===resolve(output))throw Error('A restauração deve usar um novo arquivo de destino.');
 const encrypted=await readFile(resolve(input));
 let rsaPrivateKey;
+let mlKemPrivateKey;
 if(process.env.BACKSTAGE_RSA_PRIVATE_KEY_FILE){
  rsaPrivateKey=await readFile(resolve(process.env.BACKSTAGE_RSA_PRIVATE_KEY_FILE),'utf8');
 }
+if(process.env.BACKSTAGE_MLKEM_PRIVATE_KEY_FILE){
+ mlKemPrivateKey=await readFile(resolve(process.env.BACKSTAGE_MLKEM_PRIVATE_KEY_FILE),'utf8');
+}
 const plain=decryptBackupBytes(encrypted,{
  rsaPrivateKey,rsaPassphrase:process.env.BACKSTAGE_RSA_KEY_PASSPHRASE,
+ mlKemPrivateKey,mlKemPassphrase:process.env.BACKSTAGE_MLKEM_KEY_PASSPHRASE,
  legacyKeyBase64:process.env.BACKSTAGE_BACKUP_KEY
 });
 if(plain.subarray(0,16).toString('ascii')!=='SQLite format 3\u0000')
