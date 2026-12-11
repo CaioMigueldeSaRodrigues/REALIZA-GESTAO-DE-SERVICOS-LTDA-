@@ -1,6 +1,7 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {ownerContext,noAccess,parseDate} from '@/lib/rag-auth';
 import {readDocument,MAX_UPLOAD_BYTES} from '@/lib/rag-extract';
+import {readBoundedMultipart,UploadTooLargeError} from '@/lib/bounded-multipart';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -8,10 +9,10 @@ export async function POST(request:Request){
  const {db,user,authorized}=await ownerContext();
  if(!authorized||!user)return noAccess();
  const contentLength=Number(request.headers.get('content-length')||'0');
- if(contentLength>MAX_UPLOAD_BYTES+12000)return Response.json({error:'Arquivo superior a 8 MB.'},{status:413});
+ if(contentLength>MAX_UPLOAD_BYTES+65536)return Response.json({error:'Arquivo superior a 8 MB.'},{status:413});
  let uploadedPath='';
  try{
-  const form=await request.formData();
+  const form=await readBoundedMultipart(request,MAX_UPLOAD_BYTES+65536);
   const file=form.get('file');
   if(!(file instanceof File))return Response.json({error:'Selecione um documento.'},{status:400});
   if(file.size>MAX_UPLOAD_BYTES)return Response.json({error:'Limite de 8 MB por arquivo.'},{status:413});
@@ -58,6 +59,6 @@ export async function POST(request:Request){
  }catch(e){
   if(uploadedPath)await db.storage.from('realiza-rag').remove([uploadedPath]).catch(()=>{});
   return Response.json({error:e instanceof Error?e.message:'Falha ao importar o arquivo.'},
-   {status:422});
+   {status:e instanceof UploadTooLargeError?413:422});
  }
 }
