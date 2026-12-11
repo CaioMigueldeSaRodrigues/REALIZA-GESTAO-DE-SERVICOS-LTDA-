@@ -14,3 +14,10 @@ test('auth usa destino público oficial em vez de janela aberta',()=>{
  assert.doesNotMatch(signup,/emailRedirectTo:window\.location\.origin/);
  assert.doesNotMatch(login,/redirectTo:window\.location\.origin/);
 });
+
+test('hostinger seleciona domínio por NEXT_PUBLIC_SITE_URL no build',()=>{
+ const helper=load('src/lib/auth-redirect.ts');
+ assert.match(helper,/process\.env\.NEXT_PUBLIC_SITE_URL/);
+ assert.match(helper,/configuredSiteUrl\.replace/);
+ assert.match(helper,/const isLocal/);
+});

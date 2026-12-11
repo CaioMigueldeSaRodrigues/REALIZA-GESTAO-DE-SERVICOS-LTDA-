@@ -33,3 +33,7 @@ Não há credenciais reais neste repositório público.
 - Após o primeiro deploy, confira **Deployments → Build Logs** e verifique o domínio e os redirecionamentos do Supabase Auth.
 - O build concluído no GitHub Actions **não comprova** o deploy na Vercel; valide os dois separadamente.
 - Não comite segredos, tokens OAuth ou arquivos `.env` com dados reais.
+
+## Hospedagem Hostinger
+
+Este repositório pode ser executado como aplicativo web Node.js na Hostinger, mantendo o Supabase. Veja [guia de implantação na Hostinger](docs/HOSTINGER_WEBAPP.md). O Back Stage é local e não será hospedado junto ao Next.js.
