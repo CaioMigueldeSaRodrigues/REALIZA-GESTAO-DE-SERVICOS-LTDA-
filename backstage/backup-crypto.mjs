@@ -8,6 +8,7 @@ import {
  constants,createCipheriv,createDecipheriv,createHash,createPrivateKey,
  createPublicKey,privateDecrypt,publicEncrypt,randomBytes
 } from 'node:crypto';
+import {encryptHybridBackup,decryptHybridBackup} from './backup-pq.mjs';
 
 const MAGIC_LEGACY=Buffer.from('BS01','ascii');
 const MAGIC_RSA=Buffer.from('BS02','ascii');
@@ -37,8 +38,9 @@ function fingerprint(key){
  const der=pub.export({format:'der',type:'spki'});
  return createHash('sha256').update(der).digest('hex');
 }
-export function encryptBackupBytes(plaintext,{rsaPublicKey,legacyKeyBase64}={}){
+export function encryptBackupBytes(plaintext,{rsaPublicKey,mlKemPublicKey,legacyKeyBase64}={}){
  if(!Buffer.isBuffer(plaintext)||!plaintext.length)throw Error('Dados inválidos para backup.');
+ if(mlKemPublicKey)return encryptHybridBackup(plaintext,{rsaPublicKey,mlKemPublicKey});
  if(rsaPublicKey){
   const publicKey=validateRsaPublicKey(rsaPublicKey);
   const secret=randomBytes(32);
@@ -78,10 +80,12 @@ function decodeBase64(str){
  if(decoded.toString('base64')!==str)throw Error('Campo base64 não canônico no backup.');
  return decoded;
 }
-export function decryptBackupBytes(file,{rsaPrivateKey,rsaPassphrase,legacyKeyBase64}={}){
+export function decryptBackupBytes(file,{rsaPrivateKey,rsaPassphrase,mlKemPrivateKey,mlKemPassphrase,legacyKeyBase64}={}){
  if(!Buffer.isBuffer(file)||file.length<4+NONCE_BYTES+TAG_BYTES+1)
   throw Error('Backup incompleto ou ilegível.');
  const magic=file.subarray(0,4);
+ if(magic.toString('ascii')==='BS03')
+  return decryptHybridBackup(file,{rsaPrivateKey,rsaPassphrase,mlKemPrivateKey,mlKemPassphrase});
  if(magic.equals(MAGIC_LEGACY)){
   const secret=readLegacyKey(legacyKeyBase64);
   try{
