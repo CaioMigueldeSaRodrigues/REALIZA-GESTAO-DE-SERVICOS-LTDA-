@@ -126,3 +126,74 @@ precisam de levantamento técnico, teste de alcance e homologação de dispositi
 **Limite atual de implantação:** código e testes automatizados não comprovam
 hardware local, HTTPS LAN, ChirpStack, rádios, backups externos nem entrega na nuvem;
 cada uma dessas integrações exige teste físico e configuração real.
+
+
+## Criptografia RSA + AES (implantação recomendada)
+- **BS02 — padrão novo:** cada backup tem uma chave AES-256-GCM exclusiva, aleatória;
+  essa chave é encapsulada com **RSA-OAEP-SHA256** (mínimo RSA-3072; gerador RSA-4096).
+  O cabeçalho, algoritmo, identificador da chave e dados são autenticados com GCM.
+  Alterações no arquivo ou uma chave RSA errada impedem a restauração.
+- **BS01 — legado:** o formato anterior AES-256-GCM continua restaurável
+  usando a antiga `BACKSTAGE_BACKUP_KEY`. Não descarte a chave enquanto houver cópias BS01.
+- **Sem fallback silencioso:** se o caminho da chave pública RSA for configurado,
+  mas a chave estiver inválida, o Back Stage deve falhar ao iniciar;
+  não é permitido voltar automaticamente para o formato anterior.
+- **Chave privada fora da operação:** RSA não cifra o banco diretamente; a chave
+  RSA privada serve somente para recuperar chaves AES dos backups BS02.
+  Guarde-a cifrada com senha forte, isolada em cofre/armazenamento independente.
+
+### Gerar as chaves no computador de recuperação (offline)
+1. Fora do repositório, prepare um diretório de chaves com permissão restrita.
+2. Defina `BACKSTAGE_RSA_KEY_OUTPUT_DIR` (caminho absoluto fora do repositório)
+   e `BACKSTAGE_RSA_KEY_PASSPHRASE` (senha aleatória de 24+ caracteres).
+3. Execute `node backstage/generate-rsa-keypair.mjs`.
+4. **Copie exclusivamente `realiza-rsa-backup-public.pem`** para um diretório
+   protegido do servidor local e configure `BACKSTAGE_RSA_PUBLIC_KEY_FILE`
+   no `.env.backstage`.
+5. Guarde `realiza-rsa-backup-private-encrypted.pem` em dois lugares seguros,
+   separadamente do computador local e de sua senha; nunca use o GitHub,
+   a Vercel nem e-mail como cofre de chaves.
+6. Reinicie o Back Stage. O endpoint `/api/status` deve informar
+   `backupEncryption: AES-256-GCM + RSA-OAEP-SHA256`.
+   Execute um backup de teste e confirme extensão `.sqlite.rsa-aes`.
+
+### Restaurar BS02 offline
+1. Copie o arquivo `.sqlite.rsa-aes` para o computador de recuperação.
+2. Configure na sessão isolada:
+   `BACKSTAGE_RESTORE_SOURCE`, `BACKSTAGE_RESTORE_TARGET` (novo caminho),
+   `BACKSTAGE_RSA_PRIVATE_KEY_FILE` e `BACKSTAGE_RSA_KEY_PASSPHRASE`.
+3. Execute `node backstage/restore.mjs`; a recuperação **não substitui**
+   o banco local em execução.
+4. Valide o SQLite restaurado e o conteúdo esperado antes de qualquer troca;
+   preserve o original e registre a operação.
+5. Para um backup BS01, omita a chave RSA e informe
+   `BACKSTAGE_BACKUP_KEY` antiga, de 32 bytes em base64.
+
+**Limites importantes:** o SQLite ativo permanece sem criptografia de arquivo
+no código atual. Use **criptografia integral do disco** (BitLocker/LUKS ou
+equivalente), política de acesso, boot seguro, firewall e backups fora do local.
+O arquivo SQLite temporário durante o backup requer disco criptografado.
+AES/RSA não substituem controle de acesso, autenticação e TLS.
+
+## Estratégia pós-quântica (PQC)
+- NIST FIPS 203 padroniza **ML-KEM** (ex.: ML-KEM-768) para estabelecimento
+  de chaves com resistência pós-quântica. O FIPS 204 define ML-DSA para
+  assinaturas pós-quânticas.
+- **RSA não é pós-quântico.** Não trate BS02 como protegido contra futuros
+  computadores quânticos. AES-256 permanece uma escolha adequada para o
+  ciframento simétrico.
+- Planeje uma versão de envelope futura (ex.: BS03), com ML-KEM e um mecanismo
+  de combinação híbrida formalmente especificado e auditado; não invente um
+  algoritmo próprio de combinação de chaves.
+- Node.js 24.7+ oferece primitivas nativas ML-KEM em `node:crypto`,
+  mas a aplicação local ainda usa Node 22 para compatibilidade; exige testes,
+  revisão de chaves, migração do arquivo e atualização do runtime.
+- A prioridade para arquivos de retenção longa deve ser migrar a proteção
+  assimétrica a um KEM pós-quântico sem perder suporte de restauração BS01/BS02.
+- LoRaWAN já tem seu próprio mecanismo de autenticação e ciframento simétrico;
+  payloads e recursos de rádio são pequenos, portanto a troca de chaves
+  pós-quântica não deve ser introduzida diretamente em uplinks curtos sem
+  uma arquitetura de dispositivo/gateway validada.
+
+Referências: https://csrc.nist.gov/pubs/fips/203/final
+e https://csrc.nist.gov/pubs/fips/204/final
