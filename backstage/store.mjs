@@ -1,10 +1,10 @@
 import {DatabaseSync,backup} from 'node:sqlite';
-import {mkdir,readFile,writeFile,rename,unlink,readdir,stat} from 'node:fs/promises';
+import {mkdir,readFile,writeFile,rename,unlink,readdir} from 'node:fs/promises';
 import {createCipheriv,randomBytes} from 'node:crypto';
 import {join} from 'node:path';
 import {validateEvent} from './core.mjs';
 
-const SQL=String.raw\`
+const SQL=String.raw`
 PRAGMA journal_mode=WAL;
 PRAGMA foreign_keys=ON;
 PRAGMA synchronous=FULL;
@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS jobs(
  status TEXT NOT NULL,scheduled_at TEXT,updated_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS state(key TEXT PRIMARY KEY,value TEXT);
-\`;
+`;
 export async function createLocalStore(dataDir,devices=[]){
  await mkdir(dataDir,{recursive:true,mode:0o700});
  const path=join(dataDir,'backstage.sqlite');
