@@ -8,3 +8,20 @@ out/
 .DS_Store
 .vercel/
 coverage/
+
+# Back Stage: no local data, keys, backups, or server state in Git
+/backstage-data/
+/backstage-backups/
+/backstage/data/
+/backstage/backup/
+/backstage/.env*
+!/backstage/.env.example
+*.sqlite
+*.sqlite-*
+*.sqlite.aes
+*.sqlite.rsa-aes
+*.sqlite.hybrid
+*.pem
+*.p12
+*.pfx
+*.key

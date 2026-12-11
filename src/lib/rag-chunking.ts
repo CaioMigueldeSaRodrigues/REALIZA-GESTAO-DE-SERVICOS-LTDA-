@@ -53,6 +53,6 @@ export function sourceStaleness(source:{review_due_on?:string|null;expires_on?:s
  return 'current';
 }
 export function queryKeywords(question:string){
- const value=question.replace(/[^\\p{L}\\p{N}\\s]/gu,' ').trim();
- return value.split(/\\s+/).filter(w=>w.length>=3).slice(0,12).join(' ');
+ const value=question.replace(/[^\p{L}\p{N}\s]/gu,' ').trim();
+ return value.split(/\s+/).filter(w=>w.length>=3).slice(0,12).join(' ');
 }
