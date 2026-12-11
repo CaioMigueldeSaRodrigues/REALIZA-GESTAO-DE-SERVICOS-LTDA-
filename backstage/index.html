@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="robots" content="noindex,nofollow"/><title>REALIZA | Back Stage Local</title>
+<link rel="stylesheet" href="/app.css"/><script defer src="/app.js"></script></head>
+<body><header><div class="brand"><span class="mark">◉</span><div><strong>REALIZA</strong><small>BACK STAGE · CONTINGÊNCIA LOCAL</small></div></div>
+<span class="status" id="connection">Verificando o núcleo local…</span></header>
+<main>
+<section class="hero"><div><p class="eyebrow">CENTRAL INDEPENDENTE DA HOSTINGER</p>
+<h1>Operação local de contingência</h1>
+<p>Registre ocorrências mínimas durante indisponibilidades. O histórico permanece no computador local e sincroniza quando a rede voltar.</p></div>
+<div class="badge">LAN · SEM ALTERAÇÃO AUTOMÁTICA DE OS</div></section>
+<section class="panel" id="login"><h2>Acesso à central</h2><p>Informe o token do operador fornecido pelo administrador local. Ele não será salvo no navegador.</p>
+<form id="authForm" class="controls"><label>Token local<input id="token" type="password" required minlength="32" autocomplete="off" placeholder="Token do Back Stage"/></label>
+<button type="submit">Entrar no Back Stage</button></form><p id="loginError" class="error"></p></section>
+<div id="private" hidden>
+<div class="stats"><article><span>Eventos aguardando envio</span><strong id="pending">—</strong><small>Fila local persistente</small></article>
+<article><span>Última sincronização</span><strong id="lastSync">—</strong><small>A cloud pode estar indisponível</small></article>
+<article><span>OS recebidas antes da queda</span><strong id="jobCount">—</strong><small>Snapshot somente leitura</small></article></div>
+<div class="controls actions"><button id="refresh" type="button">Atualizar painel</button><button id="sync" type="button">Sincronizar agora</button>
+<button id="backup" type="button">Backup criptografado agora</button><button id="logout" type="button" class="secondary">Sair</button></div>
+<p id="feedback" role="status"></p>
+<div class="columns">
+<section class="panel"><h2>Nova ocorrência local</h2>
+<p>Mensagens curtas, sem dados pessoais. Não confirma pagamento, entrega ou despacho.</p>
+<form id="eventForm" class="stack">
+<label>Tipo da ocorrência<select id="eventCode" required>
+<option value="check_in">Contato de rotina</option><option value="arrived">Chegada informada</option>
+<option value="delay">Atraso operacional</option><option value="service_issue">Ocorrência operacional</option>
+<option value="request_contact">Solicitar contato</option><option value="signal_restored">Sinal restabelecido</option>
+</select></label><button type="submit">Registrar localmente</button></form>
+<div class="hint">Eventos via LoRaWAN serão recebidos no gateway da rede local, quando ele estiver configurado.</div>
+</section>
+<section class="panel"><h2>Programação conhecida</h2><p>Últimas OS sincronizadas antes da queda. Dados resumidos, sem endereço ou cliente.</p>
+<div id="jobs" class="records"><p>Nenhum snapshot disponível.</p></div></section>
+</div>
+<section class="panel"><h2>Histórico operacional local</h2><p>Somente registros de contingência, com identificação do canal e status de envio.</p>
+<div id="events" class="records"><p>Nenhum evento registrado.</p></div></section>
+</div></main>
+<footer>REALIZA · BACK STAGE LOCAL · O atendimento ao cliente e os pagamentos continuam sujeitos à reconciliação no ERP principal.</footer>
+</body></html>
