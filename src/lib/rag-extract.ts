@@ -1,4 +1,5 @@
 import {splitRagPages,type PageText,type RagChunk,MAX_DOCUMENT_CHARS} from '@/lib/rag-chunking';
+import {assertSafeDocxZip} from '@/lib/zip-preflight';
 export type Ingested={chunks:RagChunk[];pages:number;characters:number;format:string};
 export const ALLOWED=new Map<string,string>([
  ['.pdf','application/pdf'],
@@ -28,6 +29,7 @@ export async function readDocument(input:{buffer:Buffer;fileName:string;mime:str
   }finally{await parser.destroy()}
  }else if(ext==='.docx'){
   if(input.buffer.subarray(0,2).toString('ascii')!=='PK')throw Error('A assinatura do arquivo não corresponde a DOCX.');
+  assertSafeDocxZip(input.buffer);
   const mammoth=(await import('mammoth')).default;
   const result=await mammoth.extractRawText({buffer:input.buffer});
   pages=[{page_number:null,text:result.value}];
