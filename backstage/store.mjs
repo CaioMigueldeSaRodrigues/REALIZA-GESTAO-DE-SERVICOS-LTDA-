@@ -1,6 +1,7 @@
 import {DatabaseSync,backup} from 'node:sqlite';
 import {mkdir,readFile,writeFile,rename,unlink,readdir} from 'node:fs/promises';
-import {createCipheriv,randomBytes} from 'node:crypto';
+import {randomBytes} from 'node:crypto';
+import {encryptBackupBytes} from './backup-crypto.mjs';
 import {join} from 'node:path';
 import {validateEvent} from './core.mjs';
 
@@ -81,31 +82,28 @@ export async function createLocalStore(dataDir,devices=[]){
   reconcile,close:()=>database.close()
  };
 }
-export async function encryptedBackup(store,dir,keyBase64){
- const key=Buffer.from(keyBase64||'','base64');
- if(key.length!==32)throw Error('BACKSTAGE_BACKUP_KEY deve conter exatamente 32 bytes em base64.');
+export async function encryptedBackup(store,dir,legacyKeyBase64,{rsaPublicKey}={}){
+ // A public RSA key unlocks the safer BS02 format. Legacy BS01 remains readable
+ // during migration, but NEVER silently falls back if the supplied RSA key is bad.
  await mkdir(dir,{recursive:true,mode:0o700});
- const name='backstage-'+new Date().toISOString().replace(/[:.]/g,'-');
+ const name='backstage-'+new Date().toISOString().replace(/[:.]/g,'-')+'-'+randomBytes(4).toString('hex');
  const temporary=join(dir,name+'.tmp.sqlite');
- const destination=join(dir,name+'.sqlite.aes');
+ let destination='';
  try{
   await backup(store.database,temporary);
   const plain=await readFile(temporary);
-  const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv);
-  const encrypted=Buffer.concat([cipher.update(plain),cipher.final()]);
-  const tag=cipher.getAuthTag();
-  await writeFile(destination+'.tmp',Buffer.concat([
-   Buffer.from('BS01'),iv,tag,encrypted
-  ]),{mode:0o600,flag:'wx'});
+  const envelope=encryptBackupBytes(plain,{rsaPublicKey,legacyKeyBase64});
+  destination=join(dir,name+(envelope.format==='BS02'?'.sqlite.rsa-aes':'.sqlite.aes'));
+  await writeFile(destination+'.tmp',envelope.bytes,{mode:0o600,flag:'wx'});
   await rename(destination+'.tmp',destination);
   return destination;
  }finally{
   await unlink(temporary).catch(()=>{});
-  await unlink(destination+'.tmp').catch(()=>{});
+  if(destination)await unlink(destination+'.tmp').catch(()=>{});
  }
 }
 export async function pruneBackups(dir,keep=14){
- const names=(await readdir(dir)).filter(n=>n.endsWith('.sqlite.aes')).sort().reverse();
+ const names=(await readdir(dir)).filter(n=>n.endsWith('.sqlite.aes')||n.endsWith('.sqlite.rsa-aes')).sort().reverse();
  for(const name of names.slice(keep))await unlink(join(dir,name));
  return Math.min(keep,names.length);
 }
