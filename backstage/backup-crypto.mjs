@@ -33,7 +33,8 @@ export function validateRsaPublicKey(pem){
  return key;
 }
 function fingerprint(key){
- const der=createPublicKey(key).export({format:'der',type:'spki'});
+ const pub=key?.type==='public'?key:createPublicKey(key);
+ const der=pub.export({format:'der',type:'spki'});
  return createHash('sha256').update(der).digest('hex');
 }
 export function encryptBackupBytes(plaintext,{rsaPublicKey,legacyKeyBase64}={}){
