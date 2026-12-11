@@ -197,3 +197,37 @@ AES/RSA não substituem controle de acesso, autenticação e TLS.
 
 Referências: https://csrc.nist.gov/pubs/fips/203/final
 e https://csrc.nist.gov/pubs/fips/204/final
+
+## ML-KEM-768 implementado: formato híbrido BS03
+- **Runtime local:** Node.js **24.7.0+** com `crypto.encapsulate()` e
+  `crypto.decapsulate()`. O CI executa testes criptográficos na versão Node 24.
+- **BS03:** encapsulamento NIST ML-KEM-768 (FIPS 203) e segredo RSA-OAEP-SHA256
+  independente; ambos alimentam HKDF-SHA384 com salt e domínio BS03
+  para derivar a chave AES-256-GCM exclusiva do backup.
+- **Recuperação:** requer **as duas chaves privadas** protegidas offline.
+  Não há recuperação usando apenas RSA ou apenas ML-KEM.
+- **BS01/BS02:** permanecem legíveis; nenhum arquivo histórico é convertido
+  silenciosamente. BS03 não retorna a BS02 se o ML-KEM falhar.
+
+### Gerar ML-KEM e ativar BS03 (fora do repositório)
+1. Instale Node 24.7+ em equipamento de geração de chaves **offline**.
+2. Configure `BACKSTAGE_MLKEM_KEY_OUTPUT_DIR` com diretório fora do repositório
+   e `BACKSTAGE_MLKEM_KEY_PASSPHRASE` com senha aleatória forte.
+3. Execute `node backstage/generate-mlkem-keypair.mjs`.
+4. Copie só `realiza-mlkem768-public.pem` para o computador do Back Stage,
+   configure `BACKSTAGE_MLKEM_PUBLIC_KEY_FILE` e mantenha
+   `BACKSTAGE_RSA_PUBLIC_KEY_FILE` configurado.
+5. Reinicie o Back Stage e confira `backupFormat: "BS03"` em
+   `/api/health` e o arquivo `.sqlite.hybrid` no armazenamento de backups.
+6. Para restaurar, use computador offline com:
+   `BACKSTAGE_RESTORE_SOURCE`, `BACKSTAGE_RESTORE_TARGET`,
+   `BACKSTAGE_RSA_PRIVATE_KEY_FILE`, `BACKSTAGE_RSA_KEY_PASSPHRASE`,
+   `BACKSTAGE_MLKEM_PRIVATE_KEY_FILE` e `BACKSTAGE_MLKEM_KEY_PASSPHRASE`.
+   Execute `node backstage/restore.mjs` e valide a integridade do SQLite.
+
+**Atenção:** o formato híbrido BS03 é uma composição de primitivas
+criptográficas padronizadas, mas o *envelope inteiro* não é um protocolo
+certificado ou auditado. Submeter a revisão de segurança independente antes
+de usá-lo para proteger informações empresariais reais de alta sensibilidade.
+A proteção pós-quântica aqui cobre os **backups locais**, não substitui
+TLS no transporte, nem atualiza a criptografia de dispositivos LoRaWAN.
