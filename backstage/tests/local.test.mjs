@@ -4,8 +4,8 @@ import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {randomBytes,randomUUID} from 'node:crypto';
-import {createLocalStore,encryptedBackup} from '../backstage/store.mjs';
-import {validateEvent,sign,verifySigned,cloudPayload} from '../backstage/core.mjs';
+import {createLocalStore,encryptedBackup} from '../store.mjs';
+import {validateEvent,sign,verifySigned,cloudPayload} from '../core.mjs';
 
 const now=Date.now();
 test('Assinatura HMAC protege o gateway local contra adulteração e replay antigo',()=>{
