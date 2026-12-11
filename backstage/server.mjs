@@ -4,6 +4,7 @@ import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {timingSafeEqual} from 'node:crypto';
 import {createLocalStore,encryptedBackup,pruneBackups} from './store.mjs';
+import {validateRsaPublicKey} from './backup-crypto.mjs';
 import {cloudPayload,sign,verifySigned,EVENT_CODES} from './core.mjs';
 
 const here=dirname(fileURLToPath(import.meta.url));
@@ -15,17 +16,22 @@ const operatorKey=process.env.BACKSTAGE_OPERATOR_TOKEN||'';
 const gatewayKey=process.env.BACKSTAGE_GATEWAY_KEY||'';
 const cloudKey=process.env.CONTINGENCY_SYNC_KEY||'';
 const backupKey=process.env.BACKSTAGE_BACKUP_KEY||'';
+const rsaPublicKeyPath=process.env.BACKSTAGE_RSA_PUBLIC_KEY_FILE||'';
+const rsaPublicKey=rsaPublicKeyPath?await readFile(resolve(rsaPublicKeyPath),'utf8'):null;
+if(rsaPublicKey)validateRsaPublicKey(rsaPublicKey);
 const cloudUrl=process.env.BACKSTAGE_CLOUD_SYNC_URL||'';
 const allowed=(process.env.BACKSTAGE_ALLOWED_DEVICE_IDS||'').split(',').map(x=>x.trim()).filter(Boolean);
 const syncEvery=Math.max(60000,Number(process.env.BACKSTAGE_SYNC_INTERVAL_MS)||60000);
 if(operatorKey.length<32)throw Error('Defina BACKSTAGE_OPERATOR_TOKEN com no mínimo 32 caracteres.');
-if(Buffer.from(backupKey,'base64').length!==32)throw Error('Defina BACKSTAGE_BACKUP_KEY de 32 bytes em base64.');
+if(!rsaPublicKey&&Buffer.from(backupKey,'base64').length!==32)
+ throw Error('Configure BACKSTAGE_RSA_PUBLIC_KEY_FILE para BS02 ou a chave AES legada BACKSTAGE_BACKUP_KEY.');
 if(host!=='127.0.0.1'&&host!=='::1')
  throw Error('Back Stage deve escutar somente loopback; publique acesso LAN exclusivamente via reverse proxy HTTPS.');
 if(cloudUrl&&(!cloudUrl.startsWith('https://')||cloudKey.length<32))
  throw Error('A sincronização remota exige HTTPS e CONTINGENCY_SYNC_KEY de 32 caracteres.');
 if(allowed.length&&gatewayKey.length<32)throw Error('Configure BACKSTAGE_GATEWAY_KEY com no mínimo 32 caracteres para LoRaWAN.');
 
+if(!rsaPublicKey)console.warn('Backups AES legados BS01 ativos. Configure BACKSTAGE_RSA_PUBLIC_KEY_FILE para RSA-OAEP BS02.');
 const store=await createLocalStore(dir,allowed);
 let busy=false,lastError=null;
 async function synchronize(){
@@ -60,7 +66,7 @@ async function synchronize(){
  }finally{busy=false}
 }
 async function backupNow(){
- const saved=await encryptedBackup(store,backupDir,backupKey);
+ const saved=await encryptedBackup(store,backupDir,backupKey,{rsaPublicKey});
  await pruneBackups(backupDir,14);
  return saved;
 }
@@ -100,7 +106,7 @@ const server=createServer(async(req,res)=>{
   }
   if(req.method==='GET'&&url.pathname==='/api/health'){
    reply(res,200,{status:'local-ready',cloudConfigured:Boolean(cloudUrl),
-    lastSync:store.status().last_sync,cloudError:lastError!==null});return;
+    lastSync:store.status().last_sync,cloudError:lastError!==null,backupFormat:rsaPublicKey?'BS02':'BS01'});return;
   }
   if(req.method==='POST'&&url.pathname==='/api/gateway/events'){
    const raw=await readBody(req);
@@ -113,6 +119,7 @@ const server=createServer(async(req,res)=>{
   if(!authorized(req))return reply(res,401,{error:'Credencial local inválida.'});
   if(req.method==='GET'&&url.pathname==='/api/status')return reply(res,200,{
    ...store.status(),cloudConfigured:Boolean(cloudUrl),lastError,
+   backupEncryption:rsaPublicKey?'AES-256-GCM + RSA-OAEP-SHA256':'AES-256-GCM legacy',
    devices:allowed.length+1
   });
   if(req.method==='GET'&&url.pathname==='/api/jobs')return reply(res,200,{items:store.jobs()});
